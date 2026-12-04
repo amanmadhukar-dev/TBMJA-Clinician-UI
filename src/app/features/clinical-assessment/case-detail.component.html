@@ -1,0 +1,241 @@
+<a [routerLink]="def().path" [queryParams]="listQuery" class="text-sm text-primary hover:underline"
+  >← Back to {{ def().title }}</a
+>
+
+@if (loadFailed()) {
+  <div class="mt-6 rounded-lg border bg-card p-8 text-center" role="alert">
+    <p class="text-sm text-muted-foreground">Couldn't load this beneficiary.</p>
+    <button type="button" z-button class="mt-3" (click)="load()">Retry</button>
+  </div>
+} @else if (c(); as x) {
+  <div
+    class="mt-3 mb-4 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-lg border bg-card px-5 py-4 text-sm"
+  >
+    <div>
+      <p class="text-lg font-semibold leading-tight">{{ x.name | maskName }}</p>
+      <p class="text-xs text-muted-foreground">
+        {{ ageGender() }}{{ x.pregnant ? ' · Pregnant' : '' }}
+      </p>
+    </div>
+    <div>
+      <p class="text-xs text-muted-foreground">AMRIT ID</p>
+      {{ x.amritId }}
+    </div>
+    @if (x.nikshayId) {
+      <div>
+        <p class="text-xs text-muted-foreground">Nikshay ID</p>
+        {{ x.nikshayId }}
+      </div>
+    }
+    @if (x.guardianName) {
+      <div>
+        <p class="text-xs text-muted-foreground">{{ x.guardianRelation || 'Guardian' }}</p>
+        {{ x.guardianName | maskName }}
+      </div>
+    }
+    @if (showPhone()) {
+      <div>
+        <p class="text-xs text-muted-foreground">Phone</p>
+        {{ x.phone | maskPhone }}
+      </div>
+    }
+    @if (area()) {
+      <div>
+        <p class="text-xs text-muted-foreground">Area</p>
+        {{ area() }}
+      </div>
+    }
+
+    <div class="ml-auto flex items-center gap-3">
+      @if (visitOptions().length) {
+        <z-select
+          class="w-52"
+          aria-label="Visit"
+          [zValue]="'' + selectedVisitCode()"
+          [zDisabled]="switchingVisit()"
+          (zSelectionChange)="selectVisit($any($event))"
+        >
+          @for (o of visitOptions(); track o.value) {
+            <z-select-item [zValue]="o.value" [zDisabled]="o.disabled">{{ o.label }}</z-select-item>
+          }
+        </z-select>
+      }
+      @if (x.status === 'completed') {
+        <span class="rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-medium text-success"
+          >Completed</span
+        >
+      }
+      @if (lockedByOther(); as lock) {
+        <span
+          class="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary"
+          role="status"
+          >In review by {{ lock.byDoctor || 'another doctor' }}
+          @if (lock.lockedUntil) {
+            <span class="font-normal">
+              · until {{ lock.lockedUntil | date: 'dd MMM, h:mm a' }}</span
+            >
+          }
+        </span>
+      } @else if (action(); as a) {
+        <button type="button" z-button (click)="start()">{{ a }}</button>
+      }
+    </div>
+  </div>
+
+  <div class="grid gap-4">
+    <app-collapsible-section title="Clinical Summary" [(open)]="summaryOpen">
+      <app-clinical-summary [c]="x" />
+    </app-collapsible-section>
+
+    <app-collapsible-section title="Diagnostics and CXR image viewer" [(open)]="diagnosticsOpen">
+      <app-diagnostics
+        [c]="x"
+        [canAnnotate]="x.status === 'pending' && x.draftEditable"
+        [author]="auth.user()?.fullName ?? ''"
+        [annotations]="marksByDoc()"
+        [resetKey]="marksReset()"
+        (annotationsChange)="onMarks($event)"
+      />
+    </app-collapsible-section>
+
+    <div id="assessment">
+      <app-collapsible-section
+        title="Clinical Assessment Form"
+        [(open)]="formOpen"
+        [keepAlive]="x.status === 'pending'"
+      >
+        @if (x.status === 'completed') {
+          <p class="mb-3 rounded-md bg-success/10 px-3 py-2 text-sm text-success">
+            Assessment completed{{ x.outcome ? ' — ' + outcomeLabels[x.outcome] : '' }}. It is
+            read-only.
+          </p>
+        }
+
+        @if (auth.user(); as user) {
+          <!-- The form is rebuilt per visit so it starts from that visit's saved draft. -->
+          @if (x.status === 'pending') {
+            @for (v of [selectedVisitCode()]; track v) {
+              @switch (lockState()) {
+                @case ('needs-review') {
+                  <div
+                    role="status"
+                    class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted px-4 py-3 text-sm"
+                  >
+                    <span
+                      >Mark this beneficiary as <b>in review</b> to edit the assessment. Until then
+                      the form is read-only.</span
+                    >
+                    <button
+                      type="button"
+                      z-button
+                      zSize="sm"
+                      [zLoading]="reviewing()"
+                      [zDisabled]="reviewing()"
+                      (click)="takeReview()"
+                    >
+                      Review
+                    </button>
+                  </div>
+                }
+                @case ('locked-other') {
+                  <div role="status" class="mb-4 rounded-md border bg-muted px-4 py-3 text-sm">
+                    In review by <b>{{ x.lock?.byDoctor || 'another doctor' }}</b>
+                    @if (x.lock?.lockedUntil) {
+                      until {{ x.lock?.lockedUntil | date: 'dd MMM, h:mm a' }}
+                    }
+                    . The assessment is read-only for you.
+                  </div>
+                }
+                @case ('editable') {
+                  <p class="mb-4 text-xs text-muted-foreground">
+                    You are reviewing this beneficiary{{
+                      x.lock?.lockedUntil
+                        ? ' until ' + (x.lock?.lockedUntil | date: 'dd MMM, h:mm a')
+                        : ''
+                    }}.
+                  </p>
+                }
+              }
+              <app-assessment-form
+                [case]="x"
+                [specialist]="user"
+                [editable]="x.draftEditable"
+                (submitted)="submit($event)"
+                (saveDraft)="saveDraft($event)"
+                (closed)="closeForm()"
+              />
+            }
+          }
+
+          @if (x.status === 'completed' && submittedAssessment(); as latest) {
+            @if (form()?.version()?.record ?? latest; as v) {
+              <p class="mb-4 text-xs text-muted-foreground">
+                Submitted by <b>{{ v.specialistName }}</b> ({{ v.specialistType }}) on
+                {{ v.submittedAt | date: 'dd MMM yyyy, h:mm a' }}. Read-only.
+              </p>
+            }
+            <!-- Shows the newest saved assessment; a dropdown picks another one. -->
+            @for (id of [latest.id]; track id) {
+              <app-assessment-form [case]="x" [specialist]="user" [editable]="false" />
+            }
+          }
+        }
+      </app-collapsible-section>
+    </div>
+  </div>
+
+  @if (x.status === 'pending') {
+    <!-- Page-level actions: they cover the whole page - the assessment form and the marks on the images. -->
+    <div
+      class="sticky bottom-0 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-5 py-3 shadow-sm"
+    >
+      <p class="min-h-5 text-xs" role="status" aria-live="polite">
+        @if (draftStatus().state === 'saving') {
+          <span class="text-muted-foreground">Saving draft…</span>
+        } @else if (draftError(); as e) {
+          <span class="text-destructive">Draft not saved: {{ e }}</span>
+        } @else if (hasUnsaved()) {
+          <span class="text-muted-foreground">Unsaved changes</span>
+        } @else if (draftStatus().state === 'saved') {
+          <span class="text-muted-foreground">Draft saved</span>
+        } @else if (!x.draftEditable) {
+          <span class="text-muted-foreground"
+            >Mark this beneficiary as in review to save or submit.</span
+          >
+        }
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          z-button
+          zType="outline"
+          [zDisabled]="saving()"
+          (click)="form()?.cancel()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          z-button
+          zType="outline"
+          [zDisabled]="!x.draftEditable || saving() || draftStatus().state === 'saving'"
+          (click)="form()?.onSaveDraft()"
+        >
+          Save draft
+        </button>
+        <button
+          type="button"
+          z-button
+          [zDisabled]="!x.draftEditable || saving()"
+          (click)="onSubmit()"
+        >
+          {{ saving() ? 'Submitting…' : 'Submit' }}
+        </button>
+      </div>
+    </div>
+  }
+} @else {
+  <div class="mt-6 rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
+    Loading beneficiary…
+  </div>
+}

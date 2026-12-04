@@ -1,0 +1,242 @@
+<div
+  #shell
+  class="isolate flex h-full flex-col overflow-hidden rounded-lg border bg-black"
+  [class.rounded-none]="fullscreen()"
+>
+  <div
+    class="flex flex-wrap items-end gap-1 border-b border-white/10 bg-neutral-900 p-2"
+    role="toolbar"
+    aria-label="Image tools"
+  >
+    @for (g of toolGroups(); track g.label) {
+      <div class="flex flex-col gap-0.5" role="group" [attr.aria-label]="g.label">
+        <span class="px-1 text-[10px] leading-none uppercase tracking-wide text-neutral-400">{{
+          g.label
+        }}</span>
+        <div class="flex items-center gap-1">
+          @for (t of g.tools; track t.id) {
+            <button
+              type="button"
+              class="rounded px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40"
+              [class]="
+                activeTool() === t.id
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-neutral-200 hover:bg-white/10'
+              "
+              [attr.aria-pressed]="activeTool() === t.id"
+              [title]="t.hint"
+              [disabled]="status() !== 'ready'"
+              (click)="select(t.id)"
+            >
+              {{ t.label }}
+            </button>
+          }
+        </div>
+      </div>
+      <span class="mx-1 w-px self-stretch bg-white/20" aria-hidden="true"></span>
+    }
+    <button
+      type="button"
+      class="rounded px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-white/10 disabled:opacity-40"
+      title="Swap black and white"
+      [class.bg-white/20]="inverted()"
+      [attr.aria-pressed]="inverted()"
+      [disabled]="status() !== 'ready'"
+      (click)="invert()"
+    >
+      Invert
+    </button>
+    <button
+      type="button"
+      class="rounded px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-white/10 disabled:opacity-40"
+      [disabled]="status() !== 'ready'"
+      (click)="reset()"
+    >
+      Reset
+    </button>
+    <span class="ml-auto text-[11px] text-neutral-400">Scroll or pinch to zoom</span>
+    @if (savedItems().length || canAnnotate()) {
+      <button
+        type="button"
+        class="rounded px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-white/10"
+        [class.bg-white/20]="panelOpen()"
+        [attr.aria-pressed]="panelOpen()"
+        (click)="panelOpen.set(!panelOpen())"
+      >
+        Annotations ({{ savedItems().length }})
+      </button>
+    }
+    <button
+      type="button"
+      class="rounded px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-white/10"
+      [attr.aria-pressed]="fullscreen()"
+      [attr.aria-label]="fullscreen() ? 'Exit full screen' : 'Enter full screen'"
+      (click)="toggleFullscreen()"
+    >
+      {{ fullscreen() ? 'Exit full screen' : 'Full screen' }}
+    </button>
+  </div>
+
+  <div #area class="relative min-h-0 flex-1 overflow-hidden">
+    <!-- Cornerstone owns this element; keep it free of Angular bindings. -->
+    <div
+      #viewport
+      class="absolute inset-0 touch-none"
+      (contextmenu)="$event.preventDefault()"
+    ></div>
+
+    <!-- Numbered markers on the marks -->
+    @for (i of savedItems(); track i.uid) {
+      @if (i.pos) {
+        <button
+          type="button"
+          class="absolute z-10 grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white bg-primary text-[10px] font-bold text-primary-foreground shadow"
+          [style.left.px]="i.pos.x"
+          [style.top.px]="i.pos.y"
+          [attr.aria-label]="'Annotation ' + i.n + ': ' + i.meta!.comment"
+          [title]="i.meta!.comment"
+          (click)="open(i.uid)"
+        >
+          {{ i.n }}
+        </button>
+      }
+    }
+
+    @if (popover(); as p) {
+      @if (popoverStyle(); as st) {
+        <div
+          role="dialog"
+          aria-label="Annotation comment"
+          class="absolute z-20 rounded-lg border bg-card p-3 text-card-foreground shadow-xl"
+          [style.left]="st.left"
+          [style.top]="st.top"
+          [style.width]="st.width"
+        >
+          <p class="mb-1.5 text-xs font-semibold">
+            {{
+              p.mode === 'new'
+                ? 'Add a comment for this ' + (popoverItem()?.kind ?? 'mark').toLowerCase()
+                : 'Annotation ' + popoverItem()?.n + ' · ' + popoverItem()?.kind
+            }}
+          </p>
+          @if (p.mode === 'view') {
+            <p class="whitespace-pre-line text-sm">{{ p.text }}</p>
+            <p class="mt-2 text-[11px] text-muted-foreground">
+              {{ popoverItem()?.meta?.author }} ·
+              {{ popoverItem()?.meta?.updatedAt | date: 'dd MMM yyyy, HH:mm' }}
+            </p>
+            <div class="mt-2 flex justify-end">
+              <button type="button" z-button zType="outline" zSize="sm" (click)="closePopover()">
+                Close
+              </button>
+            </div>
+          } @else {
+            <textarea
+              z-input
+              class="w-full"
+              rows="4"
+              placeholder="Describe what you see in this area…"
+              aria-label="Comment"
+              [maxLength]="maxLength"
+              [ngModel]="p.text"
+              (ngModelChange)="setText($event)"
+              (keydown.escape)="cancelComment()"
+              (keydown.control.enter)="saveComment()"
+            ></textarea>
+            <div class="mt-1 flex items-center justify-between">
+              <span class="text-[11px] text-muted-foreground"
+                >{{ p.text.length }}/{{ maxLength }}</span
+              >
+              <div class="flex gap-1.5">
+                @if (p.mode === 'edit') {
+                  <button
+                    type="button"
+                    z-button
+                    zType="destructive"
+                    zSize="sm"
+                    (click)="deleteMark()"
+                  >
+                    Delete
+                  </button>
+                }
+                <button type="button" z-button zType="outline" zSize="sm" (click)="cancelComment()">
+                  {{ p.mode === 'new' ? 'Discard mark' : 'Cancel' }}
+                </button>
+                <button
+                  type="button"
+                  z-button
+                  zSize="sm"
+                  [zDisabled]="!p.text.trim()"
+                  (click)="saveComment()"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+
+    @if (status() === 'loading') {
+      <div class="absolute inset-0 grid place-items-center text-sm text-neutral-300" role="status">
+        Loading image…
+      </div>
+    }
+    @if (status() === 'error' && blocked()) {
+      <!-- View only: the browser may show the image but not read it, so it cannot be marked up. -->
+      <div class="absolute inset-0 z-10 flex flex-col bg-black" role="alert">
+        <p class="bg-amber-500/15 px-3 py-2 text-xs text-amber-200">
+          Showing the image only. Marking it up needs the image storage to allow this site (CORS).
+        </p>
+        <img class="min-h-0 flex-1 object-contain" [src]="dicomUrl()" alt="X-ray (view only)" />
+      </div>
+    } @else if (status() === 'error') {
+      <div class="absolute inset-0 grid place-items-center p-6 text-center" role="alert">
+        <div>
+          <p class="text-sm text-neutral-200">The X-ray could not be loaded.</p>
+          <button type="button" z-button class="mt-3" (click)="retry()">Retry</button>
+        </div>
+      </div>
+    }
+
+    <!-- Overlay, not a column: resizing the viewport element would desync the image from the marks. -->
+    @if (panelOpen()) {
+      <aside
+        class="absolute inset-y-0 right-0 z-[15] w-64 overflow-y-auto border-l border-white/10 bg-neutral-900/95 p-3 text-neutral-100"
+        aria-label="Annotations"
+      >
+        <h3 class="text-xs font-semibold uppercase tracking-wide text-neutral-400">Annotations</h3>
+        <ul class="mt-2 grid gap-1">
+          @for (i of savedItems(); track i.uid) {
+            <li>
+              <button
+                type="button"
+                class="flex w-full gap-2 rounded-md p-2 text-left hover:bg-white/10"
+                (click)="open(i.uid)"
+              >
+                <span
+                  class="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground"
+                  >{{ i.n }}</span
+                >
+                <span class="min-w-0 text-xs">
+                  <span class="line-clamp-3 whitespace-pre-line">{{ i.meta!.comment }}</span>
+                  <span class="mt-0.5 block text-[10px] text-neutral-400"
+                    >{{ i.kind }} · {{ i.meta!.author }} ·
+                    {{ i.meta!.updatedAt | date: 'dd MMM' }}</span
+                  >
+                </span>
+              </button>
+            </li>
+          } @empty {
+            <li class="text-xs text-neutral-400">
+              No annotations yet.{{
+                canAnnotate() ? ' Pick Box, Oval or Arrow, then draw on the image.' : ''
+              }}
+            </li>
+          }
+        </ul>
+      </aside>
+    }
+  </div>
+</div>

@@ -1,0 +1,202 @@
+<a routerLink="/home" class="text-sm text-primary hover:underline">← Home</a>
+
+<div class="mt-2 mb-5 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">{{ def().title }}</h1>
+    <p class="text-sm text-muted-foreground">{{ def().description }}</p>
+  </div>
+  <div class="flex flex-wrap items-end gap-3">
+    <z-form-field class="w-64">
+      <z-form-label for="search">Search</z-form-label>
+      <input
+        id="search"
+        type="search"
+        z-input
+        class="w-full"
+        maxlength="100"
+        placeholder="Search beneficiaries"
+        [value]="search()"
+        (input)="onSearch($any($event.target).value)"
+      />
+    </z-form-field>
+    <z-form-field class="w-64">
+      <z-form-label>Sort by</z-form-label>
+      <z-select
+        class="w-full"
+        aria-label="Sort by"
+        [zValue]="activeSort()"
+        (zSelectionChange)="setSort($any($event))"
+      >
+        @for (o of sortOptions; track o.value) {
+          <z-select-item [zValue]="o.value">{{ o.label }}</z-select-item>
+        }
+      </z-select>
+    </z-form-field>
+  </div>
+</div>
+
+<div class="inline-flex rounded-lg bg-muted p-1" role="tablist" aria-label="Case status">
+  <button
+    type="button"
+    role="tab"
+    [attr.aria-selected]="activeTab() === 'pending'"
+    class="rounded-md px-4 py-1.5 text-sm font-medium transition-colors"
+    [class]="
+      activeTab() === 'pending'
+        ? 'bg-card shadow-sm'
+        : 'text-muted-foreground hover:text-foreground'
+    "
+    (click)="selectTab('pending')"
+  >
+    Pending
+    @if (counts(); as c) {
+      <span class="ml-1 rounded-full bg-primary/10 px-1.5 text-xs text-primary">{{
+        c.pending
+      }}</span>
+    }
+  </button>
+  <button
+    type="button"
+    role="tab"
+    [attr.aria-selected]="activeTab() === 'completed'"
+    class="rounded-md px-4 py-1.5 text-sm font-medium transition-colors"
+    [class]="
+      activeTab() === 'completed'
+        ? 'bg-card shadow-sm'
+        : 'text-muted-foreground hover:text-foreground'
+    "
+    (click)="selectTab('completed')"
+  >
+    Completed
+    @if (counts(); as c) {
+      <span class="ml-1 rounded-full bg-primary/10 px-1.5 text-xs text-primary">{{
+        c.completed
+      }}</span>
+    }
+  </button>
+</div>
+
+@if (activeTab() === 'pending') {
+  <div class="mt-3 flex gap-2" role="tablist" aria-label="Pending type">
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeType() === 'initial'"
+      class="rounded-full border px-3 py-1 text-sm"
+      [class]="
+        activeType() === 'initial'
+          ? 'border-primary bg-primary/10 text-primary'
+          : 'text-muted-foreground hover:bg-accent'
+      "
+      (click)="setSub('initial')"
+    >
+      Initial
+      @if (counts(); as c) {
+        ({{ c.pendingInitial }})
+      }
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeType() === 're-review'"
+      class="rounded-full border px-3 py-1 text-sm"
+      [class]="
+        activeType() === 're-review'
+          ? 'border-primary bg-primary/10 text-primary'
+          : 'text-muted-foreground hover:bg-accent'
+      "
+      (click)="setSub('re-review')"
+    >
+      Re-review
+      @if (counts(); as c) {
+        ({{ c.pendingReReview }})
+      }
+    </button>
+  </div>
+}
+
+<div class="mt-4">
+  @if (loadFailed()) {
+    <div class="rounded-lg border bg-card p-8 text-center" role="alert">
+      <p class="text-sm text-muted-foreground">Couldn't load beneficiaries.</p>
+      <button type="button" z-button class="mt-3" (click)="retry()">Retry</button>
+    </div>
+  } @else if (loading() && !data()) {
+    <div class="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
+      Loading beneficiaries…
+    </div>
+  } @else {
+    <div
+      class="grid gap-3 transition-opacity"
+      [class.opacity-60]="loading()"
+      [attr.aria-busy]="loading()"
+    >
+      @for (c of items(); track c.id) {
+        <app-case-card
+          [item]="c"
+          [basePath]="def().path"
+          [listQuery]="listQuery()"
+          [marking]="markingIds().has(c.id)"
+          (markInReview)="markInReview($event)"
+        />
+      } @empty {
+        <div class="rounded-lg border bg-card p-10 text-center text-sm text-muted-foreground">
+          @if (search()) {
+            No beneficiaries match "{{ search() }}".
+          } @else {
+            No beneficiaries in this list.
+          }
+        </div>
+      }
+    </div>
+
+    @if (range(); as r) {
+      <!-- Pinned to the bottom of the window; bleeds over the page padding so it spans the full width. -->
+      <nav
+        class="sticky bottom-0 z-20 -mx-4 mt-4 -mb-4 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 text-sm backdrop-blur md:-mx-6 md:-mb-6 md:px-6"
+        aria-label="Pagination"
+      >
+        <p class="text-muted-foreground">
+          Showing {{ r.from }}–{{ r.to }} of {{ r.total }}
+          @if (def().path !== '/clinical-assessment') {
+            <span> · only beneficiaries with a CXR are listed on each page</span>
+          }
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-muted-foreground" id="page-size-label">Rows per page</span>
+          <z-select
+            class="w-20"
+            aria-labelledby="page-size-label"
+            [zValue]="'' + pageSize()"
+            (zSelectionChange)="setPageSize($any($event))"
+          >
+            @for (n of pageSizes; track n) {
+              <z-select-item [zValue]="'' + n">{{ n }}</z-select-item>
+            }
+          </z-select>
+          <button
+            type="button"
+            z-button
+            zType="outline"
+            zSize="sm"
+            [zDisabled]="activePage() <= 1 || loading()"
+            (click)="go({ page: activePage() - 1 })"
+          >
+            Previous
+          </button>
+          <span class="text-muted-foreground">Page {{ activePage() }} of {{ totalPages() }}</span>
+          <button
+            type="button"
+            z-button
+            zType="outline"
+            zSize="sm"
+            [zDisabled]="activePage() >= totalPages() || loading()"
+            (click)="go({ page: activePage() + 1 })"
+          >
+            Next
+          </button>
+        </div>
+      </nav>
+    }
+  }
+</div>

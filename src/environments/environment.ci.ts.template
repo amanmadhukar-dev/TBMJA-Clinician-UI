@@ -1,0 +1,23 @@
+import { Environment } from './environment.model';
+
+/**
+ * Template for the CI / deployment build (`npm run build-ci`). scripts/ci-prebuild.mjs fills the
+ * percent-equals placeholders from environment variables (pipeline settings) and writes the git-ignored
+ * environment.ci.ts, which angular.json swaps in for the `ci` configuration. Do not import this file.
+ */
+const COMMON_API = '<%= COMMON_API_BASE %>'; // AMRIT Common-API: login / logout / session
+const CLINICIAN_API = '<%= CLINICIAN_API_BASE %>'; // Clinical Assessment API (TBMJA)
+
+export const environment: Environment = {
+  production: true,
+  apiBaseUrl: CLINICIAN_API,
+  authApiUrl: COMMON_API,
+  extendSessionUrl: '<%= EXTEND_SESSION_URL %>',
+  skipNgrokWarning: false,
+  sessionWarnAfterMs: <%= SESSION_WARN_AFTER_MS %>,
+  encKey: '<%= SESSION_STORAGE_ENC_KEY %>',
+  viewer: {
+    annotations: <%= VIEWER_ANNOTATIONS %>,
+    measurements: <%= VIEWER_MEASUREMENTS %>,
+  },
+};

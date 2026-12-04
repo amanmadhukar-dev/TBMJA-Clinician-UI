@@ -1,0 +1,176 @@
+<form class="grid gap-6" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  @if (versions().length > 1) {
+    <z-form-field>
+      <z-form-label id="version-label">Assessment</z-form-label>
+      <z-select
+        class="w-full sm:w-96"
+        aria-labelledby="version-label"
+        [zValue]="version()?.id ?? ''"
+        (zSelectionChange)="selectVersion($any($event))"
+      >
+        @for (o of versionOptions(); track o.value) {
+          <z-select-item [zValue]="o.value">{{ o.label }}</z-select-item>
+        }
+      </z-select>
+    </z-form-field>
+  }
+
+  <!-- Section 1: Header -->
+  <fieldset class="grid gap-4 sm:grid-cols-3">
+    <legend class="mb-3 text-sm font-semibold">1. Header</legend>
+    <z-form-field>
+      <label z-form-label for="assessmentDate">Assessment date</label>
+      <input
+        id="assessmentDate"
+        type="date"
+        z-input
+        class="w-full"
+        formControlName="assessmentDate"
+        [max]="today"
+        [min]="minDate()"
+        [attr.aria-invalid]="!!err('assessmentDate')"
+      />
+      @if (err('assessmentDate'); as e) {
+        <z-form-message zType="error">{{ e }}</z-form-message>
+      }
+    </z-form-field>
+    <z-form-field>
+      <z-form-label>Clinical specialist</z-form-label>
+      <p class="rounded-md bg-muted px-3 py-2 text-sm">{{ specialist().fullName }}</p>
+    </z-form-field>
+    <z-form-field>
+      <z-form-label>Specialist type</z-form-label>
+      <p class="rounded-md bg-muted px-3 py-2 text-sm">{{ specialist().specialistType }}</p>
+    </z-form-field>
+  </fieldset>
+
+  <!-- Section 2: Review of diagnostic evidence -->
+  <fieldset class="grid gap-5">
+    <legend class="mb-1 text-sm font-semibold">2. Review of diagnostic evidence</legend>
+
+    @if (cxrMissing()) {
+      <p class="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">CXR not available</p>
+    } @else {
+      <z-form-field>
+        <z-form-label id="quality-label">Is the quality of CXR adequate?</z-form-label>
+        <z-radio-group
+          class="flex flex-row gap-6"
+          aria-labelledby="quality-label"
+          formControlName="cxrQualityAdequate"
+        >
+          <z-radio [value]="true">Yes</z-radio>
+          <z-radio [value]="false">No</z-radio>
+        </z-radio-group>
+        @if (qualityInadequate()) {
+          <p
+            class="mt-2 rounded-md bg-(--warning-subtle) px-3 py-2 text-sm text-(--warning-emphasis)"
+          >
+            Only Remarks can be entered. On submit this case moves to Pending &gt; Re-review.
+          </p>
+        }
+      </z-form-field>
+
+      @if (!qualityInadequate()) {
+        <div formGroupName="interpretation">
+          <z-form-label>Clinical interpretation of CXR</z-form-label>
+          <div class="mt-1">
+            <app-assisted-textarea
+              inputId="interpretationText"
+              [control]="form.controls.interpretation.controls.text"
+              [rows]="3"
+              [maxLength]="500"
+              placeholder="Enter your interpretation of the X-ray"
+            />
+          </div>
+          @if (err('interpretation'); as e) {
+            <z-form-message zType="error">{{ e }}</z-form-message>
+          }
+        </div>
+      }
+    }
+
+    @if (!qualityInadequate()) {
+      <z-form-field>
+        <label z-form-label for="notes">Clinical assessment notes</label>
+        <app-assisted-textarea
+          inputId="notes"
+          [control]="form.controls.notes"
+          [rows]="5"
+          [maxLength]="1000"
+          placeholder="Enter your assessment (min. 10 characters)"
+        />
+        @if (err('notes'); as e) {
+          <z-form-message zType="error">{{ e }}</z-form-message>
+        }
+      </z-form-field>
+
+      <z-form-field>
+        <label z-form-label for="outcome">Assessment outcome / prognosis</label>
+        <z-select
+          id="outcome"
+          class="w-full"
+          formControlName="outcome"
+          zPlaceholder="Select outcome"
+          [zDisabled]="!editable() || form.controls.outcome.disabled"
+          [attr.aria-invalid]="!!err('outcome')"
+        >
+          @for (o of outcomes; track o.value) {
+            <z-select-item [zValue]="o.value">{{ o.label }}</z-select-item>
+          }
+        </z-select>
+        @if (err('outcome'); as e) {
+          <z-form-message zType="error">{{ e }}</z-form-message>
+        }
+      </z-form-field>
+
+      @if (outcomeValue() === 'inconclusive') {
+        <z-form-field>
+          <z-form-label id="advice-label">Recommended advice</z-form-label>
+          <div class="grid gap-2" role="group" aria-labelledby="advice-label">
+            @for (a of adviceOptions; track a.value) {
+              <z-checkbox
+                [disabled]="!editable()"
+                [zChecked]="form.controls.advice.value.includes(a.value)"
+                (zCheckedChange)="toggle(form.controls.advice, a.value)"
+                >{{ a.label }}</z-checkbox
+              >
+            }
+          </div>
+          @if (err('advice'); as e) {
+            <z-form-message zType="error">{{ e }}</z-form-message>
+          }
+        </z-form-field>
+
+        @if (form.controls.advice.value.includes('other')) {
+          <z-form-field>
+            <label z-form-label for="otherDetails">Advice other investigation details</label>
+            <app-assisted-textarea
+              inputId="otherDetails"
+              [control]="form.controls.otherDetails"
+              [rows]="2"
+              [maxLength]="200"
+            />
+            @if (err('otherDetails'); as e) {
+              <z-form-message zType="error">{{ e }}</z-form-message>
+            }
+          </z-form-field>
+        }
+      }
+    }
+
+    <z-form-field>
+      <label z-form-label for="remarks"
+        >Remarks / notes <span class="font-normal text-muted-foreground">(optional)</span></label
+      >
+      <app-assisted-textarea
+        inputId="remarks"
+        [control]="form.controls.remarks"
+        [rows]="2"
+        [maxLength]="200"
+      />
+      @if (err('remarks'); as e) {
+        <z-form-message zType="error">{{ e }}</z-form-message>
+      }
+    </z-form-field>
+  </fieldset>
+</form>

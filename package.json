@@ -1,0 +1,83 @@
+{
+  "name": "doctors-ui",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "ensure-env": "node scripts/ensure-environment.mjs",
+    "prestart": "npm run ensure-env",
+    "prebuild": "npm run ensure-env",
+    "prewatch": "npm run ensure-env",
+    "pretest": "npm run ensure-env",
+    "start": "ng serve",
+    "build": "ng build",
+    "build-dev": "npm run ensure-env && ng build --configuration development",
+    "build-prod": "npm run ensure-env && ng build --configuration production",
+    "build-ci": "npm run ensure-env && node scripts/ci-prebuild.mjs && ng build --configuration ci",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "postinstall": "node scripts/patch-cornerstone-codecs.mjs",
+    "lint": "ng lint",
+    "format": "prettier --write \"src/**/*.{ts,html,css}\""
+  },
+  "prettier": {
+    "printWidth": 100,
+    "singleQuote": true,
+    "overrides": [
+      {
+        "files": "*.html",
+        "options": {
+          "parser": "angular"
+        }
+      }
+    ]
+  },
+  "private": true,
+  "dependencies": {
+    "@angular/cdk": "^20.2.14",
+    "@angular/common": "^20.3.0",
+    "@angular/compiler": "^20.3.0",
+    "@angular/core": "^20.3.0",
+    "@angular/forms": "^20.3.0",
+    "@angular/platform-browser": "^20.3.0",
+    "@angular/router": "^20.3.0",
+    "@cornerstonejs/core": "^2.19.16",
+    "@cornerstonejs/dicom-image-loader": "^2.19.16",
+    "@cornerstonejs/tools": "^2.19.16",
+    "@ng-icons/core": "^32.5.0",
+    "@ng-icons/lucide": "^32.5.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "crypto-js": "^4.2.0",
+    "dicom-parser": "^1.8.21",
+    "ng-cryptostore": "^16.0.0",
+    "ngx-sonner": "^3.1.0",
+    "postcss": "^8.5.33",
+    "rxjs": "~7.8.0",
+    "tailwind-merge": "^3.7.1",
+    "tailwindcss": "^4.3.5",
+    "tailwindcss-animate": "^1.0.7",
+    "tslib": "^2.3.0",
+    "zone.js": "~0.15.0"
+  },
+  "devDependencies": {
+    "@angular-eslint/schematics": "^20.7.0",
+    "@angular/build": "^20.3.43",
+    "@angular/cli": "^20.3.43",
+    "@angular/compiler-cli": "^20.3.0",
+    "@types/crypto-js": "^4.2.2",
+    "@types/jasmine": "~5.1.0",
+    "angular-eslint": "^20.7.0",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.8",
+    "jasmine-core": "~5.9.0",
+    "karma": "~6.4.0",
+    "karma-chrome-launcher": "~3.2.0",
+    "karma-coverage": "~2.2.0",
+    "karma-jasmine": "~5.1.0",
+    "karma-jasmine-html-reporter": "~2.1.0",
+    "prettier": "^3.10.1",
+    "typescript": "~5.9.2",
+    "typescript-eslint": "^8.73.0"
+  }
+}

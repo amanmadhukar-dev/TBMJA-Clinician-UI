@@ -1,0 +1,48 @@
+/* App-level base only. Theme tokens + Tailwind live in tailwind.css (same file as MMU-UI so all
+   AMRIT apps look and behave alike); components come from Common-UI/v2/ui. */
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family:
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      'Helvetica Neue',
+      sans-serif;
+  }
+}
+
+/* Info-style dialog headers (Common-UI ZardDialog `zStatus: 'info'`) use the --info token, which
+   MMU-UI's token set defines as cyan. Here info dialogs follow the brand blue so the header
+   matches the primary action button. Overridden at app level; Common-UI is not modified. */
+:root {
+  --info: var(--primary);
+  --info-foreground: var(--primary-foreground);
+  /* Warning chips / badges keep the theme's yellow (--warning, #ffc107) but need readable text:
+     pale-yellow fill + dark amber text (Bootstrap's warning-subtle / warning-emphasis pairing, ~7:1). */
+  --warning-subtle: #fff3cd;
+  --warning-emphasis: #664d03;
+  /* Same idea for green tags ("New Evidence"): pale green fill + dark green text (~11:1). */
+  --success-subtle: #d1e7dd;
+  --success-emphasis: #0a3622;
+}
+
+/* Tailwind v4's preflight resets buttons to the default arrow cursor, and the shared z-button does not
+   set one. Every enabled clickable control gets a pointer (disabled ones keep the normal cursor). */
+button:not(:disabled),
+[z-button]:not([disabled]):not([aria-disabled='true']),
+[role='button']:not([aria-disabled='true']),
+[role='tab'],
+summary {
+  cursor: pointer;
+}
+
+/* Disabled / read-only controls keep the normal arrow: the shared components ask for the "not allowed"
+   (circle-slash) cursor, which looks like a block sign. Nothing to click is signalled by the greyed look. */
+:is(:disabled, [disabled], [aria-disabled='true'], [data-disabled], .cursor-not-allowed),
+:is(:disabled, [disabled], [aria-disabled='true'], [data-disabled], .cursor-not-allowed) *,
+.peer:disabled ~ * {
+  cursor: default !important;
+}
