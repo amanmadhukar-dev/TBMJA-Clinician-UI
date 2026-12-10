@@ -22,7 +22,7 @@ import { ZardButtonComponent } from 'Common-UI/v2/ui/button';
       <div class="mx-auto flex h-14 max-w-[1600px] items-center justify-between px-4 md:px-6">
         <a routerLink="/home" class="flex items-center gap-3 font-semibold text-primary">
           <img class="h-8 w-auto" src="images/MMULOGO.png" alt="Piramal Swasthya" />
-          AMRIT Clinical Specialist
+          TBMJA Clinical Specialist
         </a>
         <div class="flex items-center gap-4">
           <div class="hidden text-right leading-tight sm:block">
