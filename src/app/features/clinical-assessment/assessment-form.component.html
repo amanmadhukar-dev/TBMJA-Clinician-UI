@@ -76,6 +76,7 @@
           <div class="mt-1">
             <app-assisted-textarea
               inputId="interpretationText"
+              label="Clinical interpretation of CXR"
               [control]="form.controls.interpretation.controls.text"
               [rows]="3"
               [maxLength]="500"
@@ -94,6 +95,7 @@
         <label z-form-label for="notes">Clinical assessment notes</label>
         <app-assisted-textarea
           inputId="notes"
+          label="Clinical assessment notes"
           [control]="form.controls.notes"
           [rows]="5"
           [maxLength]="1000"
@@ -146,6 +148,7 @@
             <label z-form-label for="otherDetails">Advice other investigation details</label>
             <app-assisted-textarea
               inputId="otherDetails"
+              label="Advice other investigation details"
               [control]="form.controls.otherDetails"
               [rows]="2"
               [maxLength]="200"
@@ -164,6 +167,7 @@
       >
       <app-assisted-textarea
         inputId="remarks"
+        label="Remarks"
         [control]="form.controls.remarks"
         [rows]="2"
         [maxLength]="200"
